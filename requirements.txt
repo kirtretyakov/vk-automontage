@@ -1,0 +1,8 @@
+mlx-whisper; sys_platform == "darwin"
+faster-whisper>=1.1; sys_platform != "darwin"
+fastapi
+uvicorn[standard]
+python-multipart
+numpy
+scipy
+requests

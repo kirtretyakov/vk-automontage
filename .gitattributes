@@ -1,0 +1,3 @@
+# .bat и .ps1 храним байт-в-байт: CRLF (и BOM у .ps1) нужны Windows
+*.bat -text
+*.ps1 -text

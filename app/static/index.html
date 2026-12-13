@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Автомонтаж</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root{--bg:#0f0f12;--card:#17171c;--line:#26262e;--text:#ececf1;--mute:#8a8a96;--acc:#ffd400;--ok:#4ade80;--bad:#f87171}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Inter",sans-serif}
+  header{display:flex;align-items:center;justify-content:space-between;padding:18px 28px;border-bottom:1px solid var(--line)}
+  h1{font-size:20px;margin:0;font-weight:800;letter-spacing:-.2px}
+  h1 span{color:var(--acc)}
+  main{display:grid;grid-template-columns:minmax(420px,560px) 1fr;gap:24px;padding:24px 28px;max-width:1400px;margin:0 auto}
+  @media(max-width:1000px){main{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+  .card h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);margin:0 0 12px;font-weight:600}
+  .drop{border:1.5px dashed #34343e;border-radius:14px;padding:16px;margin-bottom:12px;transition:.15s;position:relative}
+  .drop.over{border-color:var(--acc);background:#1e1c12}
+  .drop.filled{border-style:solid;border-color:#2f3b2f}
+  .drop .ttl{font-weight:700;display:flex;gap:8px;align-items:center}
+  .drop .ttl small{font-weight:400;color:var(--mute)}
+  .drop .hint{color:var(--mute);font-size:13px;margin:4px 0 10px}
+  .drop .file{font-size:13px;margin-top:8px;word-break:break-all}
+  .drop .file b{color:var(--ok)}
+  .drop .warn{color:var(--acc);font-size:12.5px;margin-top:4px}
+  .x{position:absolute;top:10px;right:12px;background:none;border:0;color:var(--mute);cursor:pointer;font-size:18px}
+  button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:#22222a;color:var(--text);padding:8px 14px}
+  button:hover{background:#2a2a33}
+  button.main{width:100%;background:var(--acc);color:#111;border:0;font-weight:800;padding:14px;font-size:16px;margin-top:6px}
+  button.main:disabled{opacity:.35;cursor:default}
+  .opts{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin:6px 0 14px}
+  .opts label{display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer;user-select:none}
+  .opts input{accent-color:var(--acc);width:16px;height:16px}
+  .music{font-size:13px;color:var(--mute);display:flex;gap:8px;align-items:center;margin-bottom:8px}
+  .steps{list-style:none;padding:0;margin:0 0 12px}
+  .steps li{display:flex;gap:10px;align-items:center;padding:5px 0;color:var(--mute)}
+  .steps li.cur{color:var(--text);font-weight:600}
+  .steps li.done{color:var(--ok)}
+  .dot{width:9px;height:9px;border-radius:50%;background:#33333d;flex:none}
+  .cur .dot{background:var(--acc);box-shadow:0 0 10px var(--acc)}
+  .done .dot{background:var(--ok)}
+  .bar{height:6px;background:#26262e;border-radius:4px;overflow:hidden;margin:4px 0 12px}
+  .bar i{display:block;height:100%;background:var(--acc);transition:width .4s}
+  .log{font:12px/1.5 ui-monospace,Menlo,monospace;color:var(--mute);background:#111115;border-radius:10px;padding:10px;max-height:180px;overflow:auto;white-space:pre-wrap}
+  .warns div{color:var(--acc);font-size:13px;margin:4px 0}
+  .err{color:var(--bad);white-space:pre-wrap;font-size:13px}
+  .result{display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap}
+  video{width:300px;aspect-ratio:9/16;background:#000;border-radius:14px}
+  .meta{flex:1;min-width:220px}
+  .meta .title{font-size:18px;font-weight:700;margin-bottom:10px}
+  .meta table{font-size:13px;color:var(--mute);border-collapse:collapse;margin-bottom:12px}
+  .meta td{padding:2px 12px 2px 0}
+  .meta td:last-child{color:var(--text)}
+  .hist{display:flex;flex-direction:column;gap:6px}
+  .hist div{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:10px;cursor:pointer;font-size:13.5px}
+  .hist div:hover{background:#1f1f26}
+  .hist .st{color:var(--mute);white-space:nowrap}
+  .hist .st.ok{color:var(--ok)} .hist .st.bad{color:var(--bad)}
+  .empty{color:var(--mute);font-size:14px}
+  .subpos{display:flex;gap:16px;align-items:flex-start;margin:4px 0 14px}
+  .pv{position:relative;width:180px;aspect-ratio:9/16;border-radius:12px;overflow:hidden;background:#000 center/cover no-repeat;flex:none;cursor:ns-resize;user-select:none;touch-action:none}
+  .pv .safe{position:absolute;left:0;right:0;bottom:0;height:12%;background:repeating-linear-gradient(135deg,#0009 0 6px,#0005 6px 12px)}
+  .pv .ln{position:absolute;left:0;right:0;transform:translateY(-50%);text-align:center;font:900 13.6px/1 "Inter","Arial Black",sans-serif;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000,1px 1px 2px #000;letter-spacing:-.2px}
+  .pv .ln b{color:var(--acc)}
+  .pv .ln::before{content:"";position:absolute;left:6px;right:6px;top:50%;border-top:1px dashed #ffd40088;z-index:-1}
+  .subpos .txt{font-size:13px;color:var(--mute)}
+  .subpos input[type=range]{width:100%;accent-color:var(--acc)}
+  dialog{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:22px;width:520px}
+  dialog::backdrop{background:#000a}
+  dialog label{display:block;font-weight:600;margin:12px 0 4px}
+  dialog input{width:100%;padding:9px 11px;border-radius:9px;border:1px solid var(--line);background:#0f0f12;color:var(--text);font:inherit}
+  dialog p{color:var(--mute);font-size:13px;margin:4px 0}
+  dialog a{color:var(--acc)}
+  .row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+  .badge{font-size:12px;padding:2px 8px;border-radius:20px;background:#22222a;color:var(--mute)}
+  .badge.on{background:#1d2b1f;color:var(--ok)}
+</style>
+</head>
+<body>
+<header>
+  <div style="display:flex;gap:18px;align-items:center">
+    <h1>Авто<span>монтаж</span> · ролики для ВК</h1>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center">
+    <span id="kPexels" class="badge">Pexels</span>
+    <button onclick="openSettings()">Настройки</button>
+    <button onclick="reveal(null)">Папка «готово»</button>
+  </div>
+</header>
+
+<main id="tab-montage">
+  <section>
+    <div class="card">
+      <h2>Исходники</h2>
+      <div class="drop" id="dz-face" data-kind="face">
+        <div class="ttl">Видео со мной <small>· обязательно</small></div>
+        <div class="hint">Запись с фронталки. Нажми «Выбрать» или перетащи файл сюда.</div>
+        <button onclick="pick('face')">Выбрать файл…</button>
+        <div class="file"></div>
+      </div>
+      <div class="drop" id="dz-screen" data-kind="screen">
+        <div class="ttl">Запись экрана <small>· если что-то показываешь</small></div>
+        <div class="hint">Пишется одновременно со мной, со звуком USB-микрофона: по звуку совмещу.</div>
+        <button onclick="pick('screen')">Выбрать файл…</button>
+        <div class="file"></div>
+      </div>
+
+      <h2 style="margin-top:18px">Что делать</h2>
+      <div class="opts">
+        <label><input type="checkbox" id="o-subtitles" checked> Субтитры</label>
+        <label><input type="checkbox" id="o-cut_pauses" checked> Резать паузы и «э-э»</label>
+        <label><input type="checkbox" id="o-zoom" checked> Зумы на склейках</label>
+        <label><input type="checkbox" id="o-screen" checked> Вставки экрана</label>
+        <label><input type="checkbox" id="o-broll" checked> Сток Pexels</label>
+        <label><input type="checkbox" id="o-sfx" checked> Звуки на вставках</label>
+        <label><input type="checkbox" id="o-music_auto" checked onchange="setMusic(S.music)"> Фоновая музыка</label>
+        <label title="Если запись экрана покрывает весь ролик"><input type="checkbox" id="o-usb_audio" checked> Голос с USB-микрофона</label>
+      </div>
+      <div id="subBlock" style="display:none">
+        <h2 style="margin-top:4px">Где субтитры</h2>
+        <div class="subpos">
+          <div class="pv" id="pv"><div class="safe" title="Здесь ВК показывает подпись и кнопки"></div>
+            <div class="ln" id="pvLine">КАК <b>СОЗДАВАТЬ</b> САЙТ</div></div>
+          <div class="txt">Перетащи строку на кадре туда, где она не лезет на лицо.<br><br>
+            Высота: <b id="subPct" style="color:var(--text)">82%</b>
+            <input type="range" id="subY" min="40" max="90" value="82"><br><br>
+            Заштрихованный низ закрывают подпись и кнопки ВК.<br>
+            Когда показывается экран, субтитры сами встают на стык экрана и лица.</div>
+        </div>
+      </div>
+      <div class="music">Музыка: <span id="musicName">случайный трек из библиотеки</span>
+        <button onclick="pick('music')" style="padding:4px 10px">Свой трек</button>
+        <button onclick="setMusic(null)" style="padding:4px 10px">×</button></div>
+      <button class="main" id="go" disabled onclick="start()">Смонтировать</button>
+    </div>
+
+    <div class="card" style="margin-top:20px">
+      <h2>История</h2>
+      <div class="hist" id="hist"><div class="empty">Пока пусто</div></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="card" id="jobCard">
+      <h2>Монтаж</h2>
+      <div id="jobBody"><div class="empty">Выбери видео слева и нажми «Смонтировать». Минутный ролик собирается за пару минут.</div></div>
+    </div>
+  </section>
+</main>
+
+
+<dialog id="settings">
+  <h3 style="margin:0 0 6px">Настройки</h3>
+  <p>Хранятся только на этом компьютере, в файле config.json рядом с панелью.</p>
+  <label>Pexels — стоковые видео (бесплатно)</label>
+  <input id="s-pexels" placeholder="ключ Pexels">
+  <p>Ключ: <a href="https://www.pexels.com/api/" target="_blank">pexels.com/api</a> → регистрация → Your API key.</p>
+  <p>Чтобы удалить ключ, впиши «-».</p>
+  <div class="row"><button onclick="settings.close()">Отмена</button><button class="main" style="width:auto;margin:0;padding:9px 18px" onclick="saveSettings()">Сохранить</button></div>
+</dialog>
+
+<script>
+const S = {face:null, screen:null, music:null, job:null};
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = s => { s = Math.round(s); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); };
+
+async function api(url, opts={}) {
+  const r = await fetch(url, opts);
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.detail || ('Ошибка ' + r.status));
+  return d;
+}
+
+function setFile(kind, info) {
+  if (kind === 'music') return setMusic(info);
+  S[kind] = info;
+  const dz = $('#dz-' + kind);
+  dz.classList.toggle('filled', !!info);
+  const f = dz.querySelector('.file');
+  dz.querySelector('.x')?.remove();
+  if (!info) { f.innerHTML = ''; }
+  else {
+    let w = '';
+    if (!info.has_audio) w += '<div class="warn">В файле нет звука' + (kind==='screen' ? ' — не смогу совместить с моим видео' : '') + '</div>';
+    if (info.hdr) w += '<div class="warn">HDR-видео: цвета могут слегка поблёкнуть</div>';
+    if (kind === 'face' && info.width > info.height) w += '<div class="warn">Видео горизонтальное, обрежу до вертикали по лицу</div>';
+    f.innerHTML = `<b>✓</b> ${esc(info.name)}<br><span style="color:var(--mute)">${fmt(info.duration)} · ${info.width}×${info.height}</span>${w}`;
+    const x = document.createElement('button'); x.className = 'x'; x.textContent = '×';
+    x.onclick = () => setFile(kind, null); dz.appendChild(x);
+  }
+  $('#go').disabled = !S.face;
+  if (kind === 'face') showPreview(info);
+}
+function setMusic(info) { S.music = info; $('#musicName').textContent = info ? info.name : ($('#o-music_auto').checked ? 'случайный трек из библиотеки' : 'без музыки'); }
+
+
+// ── высота субтитров ──
+const subY = $('#subY');
+function setSubY(v) {
+  v = Math.max(40, Math.min(90, Math.round(v)));
+  subY.value = v; $('#subPct').textContent = v + '%'; $('#pvLine').style.top = v + '%';
+  localStorage.setItem('subY', v);
+}
+setSubY(+localStorage.getItem('subY') || 82);
+subY.addEventListener('input', () => setSubY(+subY.value));
+(() => {
+  const pv = $('#pv'); let drag = false;
+  const at = e => { const r = pv.getBoundingClientRect(); setSubY((e.clientY - r.top) / r.height * 100); };
+  pv.addEventListener('pointerdown', e => { drag = true; pv.setPointerCapture(e.pointerId); at(e); });
+  pv.addEventListener('pointermove', e => { if (drag) at(e); });
+  pv.addEventListener('pointerup', () => drag = false);
+})();
+function showPreview(info) {
+  $('#subBlock').style.display = info ? '' : 'none';
+  if (info) $('#pv').style.backgroundImage = `url("/api/frame?path=${encodeURIComponent(info.path)}")`;
+}
+
+async function pick(kind) {
+  try {
+    const d = await api('/api/pick?kind=' + kind, {method:'POST'});
+    if (!d.cancelled) setFile(kind, d);
+  } catch (e) { alert(e.message); }
+}
+
+document.querySelectorAll('.drop[data-kind]').forEach(dz => {
+  dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('over'));
+  dz.addEventListener('drop', async e => {
+    e.preventDefault(); dz.classList.remove('over');
+    const file = e.dataTransfer.files[0]; if (!file) return;
+    const f = dz.querySelector('.file'); f.textContent = 'Загружаю ' + file.name + '…';
+    const fd = new FormData(); fd.append('file', file);
+    try { setFile(dz.dataset.kind, await api('/api/upload', {method:'POST', body:fd})); }
+    catch (err) { f.textContent = ''; alert(err.message); }
+  });
+});
+
+async function start() {
+  const options = {};
+  document.querySelectorAll('.opts input').forEach(i => options[i.id.slice(2)] = i.checked);
+  options.music = S.music?.path || null;
+  options.sub_y = +subY.value / 100;
+  try {
+    const j = await api('/api/jobs', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({face:S.face.path, screen:S.screen?.path || null, options})});
+    S.job = j.id; renderJob(j); poll(); loadHist();
+  } catch (e) { alert(e.message); }
+}
+
+let timer = null;
+function poll() {
+  clearTimeout(timer);
+  timer = setTimeout(async () => {
+    if (!S.job) return;
+    const j = await api('/api/jobs/' + S.job).catch(() => null);
+    if (j) { renderJob(j); if (j.status === 'queued' || j.status === 'running') poll(); else loadHist(); }
+  }, 1000);
+}
+
+function renderJob(j) {
+  const body = $('#jobBody');
+  const total = j.steps.length - 1;
+  const pct = j.status === 'done' ? 100 : Math.round(((j.step + (j.step_progress||0)) / total) * 100);
+  let h = `<div style="display:flex;justify-content:space-between;margin-bottom:6px"><b>${esc(j.face)}</b><span style="color:var(--mute)">${esc(j.created)}</span></div>`;
+  if (j.screen) h += `<div style="color:var(--mute);font-size:13px;margin-bottom:8px">+ экран: ${esc(j.screen)}</div>`;
+  if (j.status !== 'done') {
+    h += `<div class="bar"><i style="width:${pct}%"></i></div><ul class="steps">`;
+    j.steps.slice(0, -1).forEach((s, i) => {
+      const cls = i < j.step ? 'done' : (i === j.step && j.status === 'running' ? 'cur' : '');
+      const p = (i === j.step && j.status === 'running' && j.step === 5) ? ` · ${Math.round(j.step_progress*100)}%` : '';
+      h += `<li class="${cls}"><span class="dot"></span>${s}${p}</li>`;
+    });
+    h += '</ul>';
+    if (j.status === 'queued') h += '<div class="empty">В очереди…</div>';
+  } else {
+    const st = j.stats || {};
+    h += `<div class="result"><video src="/api/jobs/${j.id}/video?${Date.now()}" controls playsinline></video>
+      <div class="meta"><div class="title">Готово</div><table>
+      <tr><td>Длина</td><td>${fmt(st.out_sec||0)} (было ${fmt(st.face_sec||0)})</td></tr>
+      <tr><td>Вставки экрана</td><td>${st.screen_inserts ?? 0}</td></tr>
+      <tr><td>Сток</td><td>${st.broll_inserts ?? 0}</td></tr>
+      ${st.sync_conf != null ? `<tr><td>Совмещение</td><td>${st.sync_offset > 0 ? '+' : ''}${st.sync_offset} с · надёжность ${st.sync_conf}</td></tr>` : ''}
+      ${st.music ? `<tr><td>Музыка</td><td>${esc(st.music)}</td></tr>` : ''}
+      <tr><td>Собрано за</td><td>${st.render_sec ?? '—'} с</td></tr></table>
+      <button onclick="reveal('${j.id}')">Показать в папке</button></div></div>`;
+  }
+  if (j.warnings?.length) h += '<div class="warns" style="margin-top:12px">' + j.warnings.map(w => `<div>⚠ ${esc(w)}</div>`).join('') + '</div>';
+  if (j.status === 'error') h += `<div class="err" style="margin-top:12px">${esc(j.error)}</div>`;
+  h += `<details style="margin-top:12px" ${j.status==='running'?'open':''}><summary style="color:var(--mute);cursor:pointer;font-size:13px">Журнал</summary><div class="log">${esc(j.log.join('\n'))}</div></details>`;
+  body.innerHTML = h;
+  const lg = body.querySelector('.log'); if (lg) lg.scrollTop = 1e9;
+}
+
+async function loadHist() {
+  const list = await api('/api/jobs').catch(() => []);
+  const el = $('#hist');
+  if (!list.length) { el.innerHTML = '<div class="empty">Пока пусто</div>'; return; }
+  const lbl = {done:['готово','ok'], error:['ошибка','bad'], running:['монтируется',''], queued:['в очереди','']};
+  el.innerHTML = list.map(j => `<div onclick="openJob('${j.id}')"><span>${esc(j.face)}</span><span class="st ${lbl[j.status][1]}">${esc(j.created.slice(5))} · ${lbl[j.status][0]}</span></div>`).join('');
+}
+async function openJob(id) { S.job = id; const j = await api('/api/jobs/' + id); renderJob(j); if (j.status==='running'||j.status==='queued') poll(); }
+async function reveal(id) { await api('/api/jobs/' + (id || 'none') + '/reveal', {method:'POST'}); }
+
+async function loadSettings() {
+  const s = await api('/api/settings');
+  $('#kPexels').className = 'badge' + (s.has_pexels ? ' on' : ''); $('#kPexels').textContent = 'Pexels ' + (s.has_pexels ? '✓' : '—');
+  return s;
+}
+async function openSettings() {
+  const s = await loadSettings();
+  $('#s-pexels').value = s.pexels_key;
+  $('#settings').showModal();
+}
+async function saveSettings() {
+  await api('/api/settings', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({pexels_key: $('#s-pexels').value})});
+  $('#settings').close(); await loadSettings();
+}
+
+loadSettings(); loadHist();
+api('/api/jobs').then(l => { const r = l.find(j => j.status === 'running' || j.status === 'queued'); if (r) openJob(r.id); }).catch(()=>{});
+</script>
+</body>
+</html>
