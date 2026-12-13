@@ -16,7 +16,7 @@ from fastapi import FastAPI, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse
 
 from .media import probe
-from .pipeline import DONE, ROOT, WORK, Job, Options, run_job
+from .pipeline import DONE, ROOT, WORK, Job, Options, load_text, run_job
 
 CONFIG = ROOT / "config.json"
 UPLOADS = ROOT / "uploads"
@@ -211,6 +211,16 @@ def job_video(jid: str):
     if not j or not j.result or not Path(j.result).exists():
         raise HTTPException(404)
     return FileResponse(j.result, media_type="video/mp4")
+
+
+@app.get("/api/jobs/{jid}/text")
+def job_text(jid: str):
+    j = jobs.get(jid)
+    got = load_text(j) if j else None
+    if not got:
+        raise HTTPException(404, "Расшифровки нет: ролик не дошёл до распознавания речи")
+    text, file = got
+    return {"text": text, "file": file}
 
 
 def _show(path: Path, select: bool) -> None:

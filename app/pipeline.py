@@ -18,6 +18,7 @@ DONE = ROOT / "готово"
 CACHE = ROOT / "cache"
 FONTS = ROOT / "assets" / "fonts"
 CONFIG = ROOT / "config.json"
+TEXT_FILE = "text.txt"            # текст ролика в work/<id>/ (копия — рядом с роликом в «готово»)
 
 STEPS = ["Подготовка", "Распознаю речь", "Совмещаю с экраном", "План вставок",
          "Стоковые вставки", "Монтирую", "Звук и субтитры", "Готово"]
@@ -194,6 +195,8 @@ def _run(job: Job, settings: dict, work: Path) -> None:
                      screen_inserts=sum(i.kind == "screen" for i in tl.inserts),
                      broll_inserts=sum(i.kind == "broll" for i in tl.inserts))
     job.say(f"Ролик {tl.frames / FPS:.1f} с из {face.duration:.1f} с, кусков: {len(tl.pieces)}")
+    text = analysis.plain_text([w for w, _, _ in tl.words])
+    _write_text(work / TEXT_FILE, text)
     face_c = analysis.face_center(job.face, face.duration, work)
     src = edit.Sources(face=job.face, face_w=face.width, face_h=face.height, face_center=face_c)
     if scr:
@@ -235,6 +238,38 @@ def _run(job: Job, settings: dict, work: Path) -> None:
     out = DONE / f"{stem}.mp4"
     edit.finalize(video, audio, subs, FONTS, out)
     job.result = str(out)
+    _write_text(out.with_suffix(".txt"), text)
+    job.say(f"Текст ролика: {out.with_suffix('.txt').name}")
     job.go(7)
     job.step_progress = 1
     shutil.rmtree(work / "pieces", ignore_errors=True)
+
+
+def _write_text(path: Path, text: str) -> None:
+    # с BOM: Блокнот и Word на Windows сразу открывают русский текст без «кракозябр»
+    path.write_text(text + "\n", encoding="utf-8-sig")
+
+
+def load_text(job: Job) -> tuple[str, str | None] | None:
+    """Текст ролика и имя .txt рядом с ним. Для роликов, смонтированных до появления
+    текста, собирается из сохранённой расшифровки (transcript.json)."""
+    work = WORK / job.id
+    f = work / TEXT_FILE
+    if f.exists():
+        text = f.read_text(encoding="utf-8-sig").strip()
+    else:
+        tj = work / "transcript.json"
+        if not tj.exists():
+            return None
+        words = [analysis.Word(d["i"], d["w"], d["s"], d["e"])
+                 for d in json.loads(tj.read_text(encoding="utf-8"))]
+        drop: set[int] = set()
+        if (work / "plan.json").exists():
+            drop = set(json.loads((work / "plan.json").read_text(encoding="utf-8")).get("drop_phrases", []))
+        phrase_of = {w.i: p.i for p in analysis.split_phrases(words) for w in p.words}
+        text = analysis.plain_text(edit.kept_words(words, drop, phrase_of))
+        _write_text(f, text)
+    beside = Path(job.result).with_suffix(".txt") if job.result and Path(job.result).exists() else None
+    if beside and not beside.exists():
+        _write_text(beside, text)
+    return text, beside.name if beside else None

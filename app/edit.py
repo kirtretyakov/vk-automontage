@@ -74,10 +74,15 @@ class Timeline:
         return self.frames
 
 
+def kept_words(words: list[Word], drop: set[int], phrase_of: dict[int, int]) -> list[Word]:
+    """Слова, которые остаются в ролике: без «э-э» и без выкинутых фраз."""
+    return [w for w in words if not w.filler and phrase_of.get(w.i) not in drop]
+
+
 def cut_pauses(words: list[Word], drop: set[int], phrase_of: dict[int, int], duration: float,
                *, keep_gap: float = 0.30, pad_in: float = 0.06, pad_out: float = 0.09,
                enabled: bool = True) -> Timeline:
-    kept = [w for w in words if not w.filler and phrase_of.get(w.i) not in drop]
+    kept = kept_words(words, drop, phrase_of)
     if not enabled:
         # паузы не режем, только выкидываем дубли целыми фразами
         kept_ph = sorted({phrase_of[w.i] for w in kept})

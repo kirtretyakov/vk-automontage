@@ -52,6 +52,11 @@
   .meta table{font-size:13px;color:var(--mute);border-collapse:collapse;margin-bottom:12px}
   .meta td{padding:2px 12px 2px 0}
   .meta td:last-child{color:var(--text)}
+  .tx{margin-top:18px}
+  .tx-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+  .tx-head h2{margin:0}
+  .tx textarea{width:100%;min-height:150px;resize:vertical;background:#111115;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:14px/1.55 -apple-system,BlinkMacSystemFont,"Inter",sans-serif}
+  .tx .note{color:var(--mute);font-size:12.5px;margin-top:4px}
   .hist{display:flex;flex-direction:column;gap:6px}
   .hist div{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:10px;cursor:pointer;font-size:13.5px}
   .hist div:hover{background:#1f1f26}
@@ -284,13 +289,37 @@ function renderJob(j) {
       ${st.sync_conf != null ? `<tr><td>Совмещение</td><td>${st.sync_offset > 0 ? '+' : ''}${st.sync_offset} с · надёжность ${st.sync_conf}</td></tr>` : ''}
       ${st.music ? `<tr><td>Музыка</td><td>${esc(st.music)}</td></tr>` : ''}
       <tr><td>Собрано за</td><td>${st.render_sec ?? '—'} с</td></tr></table>
-      <button onclick="reveal('${j.id}')">Показать в папке</button></div></div>`;
+      <button onclick="reveal('${j.id}')">Показать в папке</button></div></div>
+      <div class="tx"><div class="tx-head"><h2>Текст ролика</h2>
+        <button id="txCopy" onclick="copyText()" disabled>Скопировать текст</button></div>
+        <textarea id="jobText" spellcheck="false" placeholder="Загружаю текст…"></textarea>
+        <div class="note" id="txNote"></div></div>`;
   }
   if (j.warnings?.length) h += '<div class="warns" style="margin-top:12px">' + j.warnings.map(w => `<div>⚠ ${esc(w)}</div>`).join('') + '</div>';
   if (j.status === 'error') h += `<div class="err" style="margin-top:12px">${esc(j.error)}</div>`;
   h += `<details style="margin-top:12px" ${j.status==='running'?'open':''}><summary style="color:var(--mute);cursor:pointer;font-size:13px">Журнал</summary><div class="log">${esc(j.log.join('\n'))}</div></details>`;
   body.innerHTML = h;
   const lg = body.querySelector('.log'); if (lg) lg.scrollTop = 1e9;
+  if (j.status === 'done') loadText(j.id);
+}
+
+async function loadText(id) {
+  try {
+    const d = await api('/api/jobs/' + id + '/text');
+    if (S.job !== id || !$('#jobText')) return;      // пока грузили, открыли другой ролик
+    $('#jobText').value = d.text;
+    $('#txCopy').disabled = !d.text;
+    $('#txNote').textContent = d.file ? 'Этот текст лежит рядом с роликом в папке «готово»: ' + d.file : '';
+  } catch (e) {
+    if (S.job === id && $('#jobText')) $('#jobText').placeholder = e.message;
+  }
+}
+async function copyText() {
+  const ta = $('#jobText'), btn = $('#txCopy');
+  try { await navigator.clipboard.writeText(ta.value); }
+  catch { ta.select(); document.execCommand('copy'); }
+  btn.textContent = 'Скопировано ✓';
+  setTimeout(() => { btn.textContent = 'Скопировать текст'; }, 1500);
 }
 
 async function loadHist() {

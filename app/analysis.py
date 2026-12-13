@@ -81,6 +81,25 @@ def transcribe(wav16k: Path, hint: str = "") -> list[Word]:
     return words
 
 
+def plain_text(words: list[Word], para_gap: float = 1.2, para_words: int = 40) -> str:
+    """Текст ролика: слова через пробел. Новый абзац — после конца предложения,
+    если там была долгая пауза или абзац уже длинный."""
+    paras: list[list[str]] = [[]]
+    prev: Word | None = None
+    for w in words:
+        t = w.text.strip()
+        if not t:
+            continue
+        cur = paras[-1]
+        if (prev is not None and cur and prev.text.rstrip()[-1:] in ".!?…"
+                and (w.start - prev.end >= para_gap or len(cur) >= para_words)):
+            paras.append(cur := [])
+        cur.append(t)
+        prev = w
+    text = "\n\n".join(" ".join(p) for p in paras if p)
+    return text[:1].upper() + text[1:]
+
+
 @dataclass
 class Phrase:
     i: int
