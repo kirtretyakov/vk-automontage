@@ -12,13 +12,25 @@ Set-Location $root
 
 function Say($t) { Write-Host ''; Write-Host "-> $t" -ForegroundColor Yellow }
 
+function Save-Url($u, $out) {
+    # curl.exe есть в Windows 10 (1803+) и 11: показывает прогресс и сам бросает зависшую закачку
+    # (меньше 30 КБ/с дольше минуты), чтобы перейти к следующему зеркалу, а не висеть вечно.
+    if (Get-Command curl.exe -ErrorAction SilentlyContinue) {
+        & curl.exe -L --fail --progress-bar --ssl-no-revoke --connect-timeout 30 `
+            --speed-limit 30000 --speed-time 60 --retry 1 -o $out $u
+        if ($LASTEXITCODE -ne 0) { throw "загрузка прервалась (curl, код $LASTEXITCODE)" }
+    } else {
+        Invoke-WebRequest -Uri $u -OutFile $out -UseBasicParsing -TimeoutSec 900
+    }
+}
+
 function Get-Zip($urls, $name) {
     $zip = Join-Path $tools "$name.zip"
     $dir = Join-Path $tools "$name-tmp"
     foreach ($u in $urls) {
         try {
             Write-Host "   $u"
-            Invoke-WebRequest -Uri $u -OutFile $zip -UseBasicParsing
+            Save-Url $u $zip
             if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
             New-Item -ItemType Directory -Force -Path $dir | Out-Null
             if (Get-Command tar.exe -ErrorAction SilentlyContinue) { tar.exe -xf $zip -C $dir }
